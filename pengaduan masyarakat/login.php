@@ -2,34 +2,45 @@
 session_start();
 include "koneksi.php";
 
+if (isset($_SESSION['user_id'])) {
+    header("Location: " . ($_SESSION['role'] == 'admin' ? "admin/index.php" : "dashboard.php"));
+    exit;
+}
+
+if (empty($_SESSION['token'])) {
+    $_SESSION['token'] = bin2hex(random_bytes(32));
+}
+
 $pesan = "";
+$sukses = $_SESSION['flash'] ?? (isset($_GET['daftar']) ? "Pendaftaran berhasil, silakan login." : "");
+unset($_SESSION['flash']);
 
 if (isset($_POST['login'])) {
-    $email    = trim($_POST['email']);
-    $password = $_POST['password'];
-
-    $stmt = mysqli_prepare($koneksi,
-        "SELECT id, nama, password, role FROM users WHERE email = ?");
-    mysqli_stmt_bind_param($stmt, "s", $email);
-    mysqli_stmt_execute($stmt);
-    $hasil = mysqli_stmt_get_result($stmt);
-    $user  = mysqli_fetch_assoc($hasil);
-
-    if ($user && password_verify($password, $user['password'])) {
-        session_regenerate_id(true);
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['nama']    = $user['nama'];
-        $_SESSION['role']    = $user['role'];
-        $_SESSION['flash'] = "Selamat, Anda berhasil login!";
-
-        if ($user['role'] == 'admin') {
-            header("Location: admin/index.php");
-        } else {
-            header("Location: dashboard.php");
-        }
-        exit;
+    if (!hash_equals($_SESSION['token'], (string) ($_POST['token'] ?? ''))) {
+        $pesan = "Sesi form tidak valid, silakan muat ulang halaman.";
     } else {
-        $pesan = "Email atau password salah.";
+        $email    = trim($_POST['email']);
+        $password = $_POST['password'];
+
+        $stmt = mysqli_prepare($koneksi,
+            "SELECT id, nama, password, role FROM users WHERE email = ?");
+        mysqli_stmt_bind_param($stmt, "s", $email);
+        mysqli_stmt_execute($stmt);
+        $hasil = mysqli_stmt_get_result($stmt);
+        $user  = mysqli_fetch_assoc($hasil);
+
+        if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = $user['id'];
+            $_SESSION['nama']    = $user['nama'];
+            $_SESSION['role']    = $user['role'];
+            $_SESSION['flash']   = "Selamat, Anda berhasil login!";
+
+            header("Location: " . ($user['role'] == 'admin' ? "admin/index.php" : "dashboard.php"));
+            exit;
+        } else {
+            $pesan = "Email atau password salah.";
+        }
     }
 }
 ?>
@@ -39,7 +50,7 @@ if (isset($_POST['login'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Login</title>
- <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
 <body class="min-h-screen bg-slate-100 flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
@@ -48,9 +59,9 @@ if (isset($_POST['login'])) {
             <p class="text-sm text-slate-500 mt-1">Silakan login untuk melanjutkan</p>
         </div>
 
-        <?php if (isset($_GET['daftar'])) { ?>
+        <?php if ($sukses != "") { ?>
             <div class="mb-4 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3">
-                Pendaftaran berhasil, silakan login.
+                <?= htmlspecialchars($sukses) ?>
             </div>
         <?php } ?>
 
@@ -61,9 +72,10 @@ if (isset($_POST['login'])) {
         <?php } ?>
 
         <form method="post" class="space-y-4">
+            <input type="hidden" name="token" value="<?= $_SESSION['token'] ?>">
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-                <input type="email" name="email" required
+                <input type="email" name="email" required value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
