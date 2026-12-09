@@ -1,38 +1,51 @@
 <?php
-session_start();    
+session_start();
 include "koneksi.php";
+
+if (isset($_SESSION['user_id'])) {
+    header("Location: " . ($_SESSION['role'] == 'admin' ? "admin/index.php" : "dashboard.php"));
+    exit;
+}
+
+if (empty($_SESSION['token'])) {
+    $_SESSION['token'] = bin2hex(random_bytes(32));
+}
 
 $pesan = "";
 
 if (isset($_POST['daftar'])) {
-    $nama     = trim($_POST['nama']);
-    $email    = trim($_POST['email']);
-    $no_hp    = trim($_POST['no_hp']);
-    $password = $_POST['password'];
-
-    $cek = mysqli_prepare($koneksi, "SELECT id FROM users WHERE email = ?");
-    mysqli_stmt_bind_param($cek, "s", $email);
-    mysqli_stmt_execute($cek);
-    mysqli_stmt_store_result($cek);
-
-    if (mysqli_stmt_num_rows($cek) > 0) {
-        $pesan = "Email sudah terdaftar.";
-    } elseif (strlen($password) < 6) {
-        $pesan = "Password minimal 6 karakter.";
+    if (!hash_equals($_SESSION['token'], (string) ($_POST['token'] ?? ''))) {
+        $pesan = "Sesi form tidak valid, silakan muat ulang halaman.";
     } else {
-        $hash = password_hash($password, PASSWORD_DEFAULT);
+        $nama     = trim($_POST['nama']);
+        $email    = trim($_POST['email']);
+        $no_hp    = trim($_POST['no_hp']);
+        $password = $_POST['password'];
 
-        $stmt = mysqli_prepare($koneksi,
-            "INSERT INTO users (nama, email, password, no_hp) VALUES (?, ?, ?, ?)");
-        mysqli_stmt_bind_param($stmt, "ssss", $nama, $email, $hash, $no_hp);
+        $cek = mysqli_prepare($koneksi, "SELECT id FROM users WHERE email = ?");
+        mysqli_stmt_bind_param($cek, "s", $email);
+        mysqli_stmt_execute($cek);
+        mysqli_stmt_store_result($cek);
 
-       if (mysqli_stmt_execute($stmt)) {
-    $_SESSION['flash'] = "Registrasi berhasil, silakan login.";
-    header("Location: login.php");
-    exit;
-} else {
-    $pesan = "Pendaftaran gagal, coba lagi.";
-}
+        if (mysqli_stmt_num_rows($cek) > 0) {
+            $pesan = "Email sudah terdaftar.";
+        } elseif (strlen($password) < 6) {
+            $pesan = "Password minimal 6 karakter.";
+        } else {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+
+            $stmt = mysqli_prepare($koneksi,
+                "INSERT INTO users (nama, email, password, no_hp) VALUES (?, ?, ?, ?)");
+            mysqli_stmt_bind_param($stmt, "ssss", $nama, $email, $hash, $no_hp);
+
+            if (mysqli_stmt_execute($stmt)) {
+                $_SESSION['flash'] = "Registrasi berhasil, silakan login.";
+                header("Location: login.php");
+                exit;
+            } else {
+                $pesan = "Pendaftaran gagal, coba lagi.";
+            }
+        }
     }
 }
 ?>
@@ -58,19 +71,20 @@ if (isset($_POST['daftar'])) {
         <?php } ?>
 
         <form method="post" class="space-y-4">
+            <input type="hidden" name="token" value="<?= $_SESSION['token'] ?>">
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap</label>
-                <input type="text" name="nama" required
+                <input type="text" name="nama" required value="<?= htmlspecialchars($_POST['nama'] ?? '') ?>"
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-                <input type="email" name="email" required
+                <input type="email" name="email" required value="<?= htmlspecialchars($_POST['email'] ?? '') ?>"
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">No HP</label>
-                <input type="text" name="no_hp"
+                <input type="text" name="no_hp" value="<?= htmlspecialchars($_POST['no_hp'] ?? '') ?>"
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
             <div>
