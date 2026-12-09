@@ -17,6 +17,9 @@ if ($id <= 0) {
 
 $pesan = "";
 
+if (empty($_SESSION['token'])) {
+    $_SESSION['token'] = bin2hex(random_bytes(32));
+}
 // Proses form
 if (isset($_POST['simpan'])) {
     $status = $_POST['status'];
